@@ -13,9 +13,10 @@ Two-player cribbage to 121 against a bot, in the browser. It shows a real peg bo
 - The game ends the moment someone reaches 121, in the pegging or in the show.
 - Skunk (loser under 91) and double skunk (loser under 61), marked on the board and counted in your record.
 - A peg board with 121 holes and two pegs a player, which leapfrog the way real pegs do.
-- Step-by-step counting: each fifteen, pair, run, flush and nobs is listed with the cards that make it and a running total. It can play by itself or wait for a tap at each step.
+- Step-by-step counting: each fifteen, pair, run, flush and nobs is listed with the cards that make it and a running total. It can play by itself, wait for a tap at each step, or show the whole count at once.
 - A Hint button that shows what the Hard bot would do with your cards.
 - The game is saved in the browser after every move and comes back after a reload.
+- Tips (on by default, can be turned off): a card that would peg points right now carries a + badge, and the first deal of a game explains the crib and the count.
 - Pause menu, sound on/off, two speeds, keyboard play (1-6 for cards, Enter to confirm, H for a hint, Esc for the menu).
 
 ## Rules used

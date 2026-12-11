@@ -48,7 +48,7 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .chip b { font-size: 16px; color: var(--cream); min-width: 1.3em; text-align: right; font-variant-numeric: tabular-nums; }
 .p0 { color: var(--p0); }
 .p1 { color: var(--p1); }
-.top-buttons { display: flex; gap: 4px; }
+.top-buttons { display: flex; gap: 4px; position: relative; z-index: 11; } /* stay usable over the title */
 .icon {
   width: 40px; height: 40px; border-radius: 50%; border: 0;
   background: rgba(0, 0, 0, 0.28); color: var(--cream);
@@ -155,6 +155,11 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .hand .card.playable { box-shadow: 0 0 0 2px var(--brass), 0 3px 6px rgba(0, 0, 0, 0.4); }
 .hand .card.selected { transform: translateY(-13px); box-shadow: 0 0 0 3px var(--brass), 0 8px 10px rgba(0, 0, 0, 0.4); }
 .hand .card.blocked { filter: brightness(0.55); }
+.hand .card.scores::after {
+  content: attr(data-pts); position: absolute; top: -11px; right: -5px; z-index: 1;
+  background: var(--brass); color: #2a1808; font: 700 12.5px/1 system-ui, sans-serif;
+  padding: 3px 6px; border-radius: 10px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
 .hand .card.suggested { box-shadow: 0 0 0 3px #fff, 0 0 14px 3px #fff; transform: translateY(-8px); }
 @media (hover: hover) {
   .hand.discard .card:hover, .hand .card.playable:hover { transform: translateY(-6px); }

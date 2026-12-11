@@ -1,7 +1,7 @@
 // Cribbage: screen, flow and saves. Rules live in engine.js, bots in bot.js.
 
 import {
-  newGame, discardBoth, playCard, showInfo, applyShow, nextShow, skunkLevel,
+  newGame, discardBoth, playCard, pegItems, showInfo, applyShow, nextShow, skunkLevel,
   valueOf, rankOf, suitOf, cardName, handTotal, RANKS, SUITS, TARGET,
 } from './engine.js';
 import { viewFor, chooseDiscard, choosePlay, LEVELS } from './bot.js';
@@ -29,12 +29,13 @@ function store(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode */ }
 }
 
-const settings = { level: 'medium', speed: 'normal', counting: 'auto', sound: true };
+const settings = { level: 'medium', speed: 'normal', counting: 'auto', tips: true, sound: true };
 {
   const s = load(KEYS.settings, {});
   if (LEVELS.includes(s.level)) settings.level = s.level;
   if (s.speed === 'fast' || s.speed === 'normal') settings.speed = s.speed;
-  if (s.counting === 'tap' || s.counting === 'auto') settings.counting = s.counting;
+  if (['auto', 'tap', 'instant'].includes(s.counting)) settings.counting = s.counting;
+  if (typeof s.tips === 'boolean') settings.tips = s.tips;
   if (typeof s.sound === 'boolean') settings.sound = s.sound;
 }
 const saveSettings = () => store(KEYS.settings, settings);
@@ -88,6 +89,7 @@ let showResolve = null;
 let hint = '';
 let dealing = false;
 let fresh = ''; // 'starter' or 'play': animate that card on the next draw only
+let firstDeal = false; // the opening deal of a new game gets fuller explanations
 
 const saveGame = () => { if (g) store(KEYS.game, g); };
 const who = (p) => (p === 0 ? 'You' : 'Bot');
@@ -190,6 +192,11 @@ function renderChips() {
   updateBoard(d.scores, d.prev);
 }
 
+// Points a card would peg if played now (not counting a go or last card).
+function pegPoints(c) {
+  return pegItems([...g.peg.seq, c], g.peg.count + valueOf(c)).reduce((n, it) => n + it.points, 0);
+}
+
 function render() {
   renderChips();
   if (!g) { $('table').innerHTML = ''; return; }
@@ -213,8 +220,13 @@ function render() {
     if (sel.includes(c)) cls += ' selected';
     if (c === suggested) cls += ' suggested';
     if (g.phase === 'peg' && valueOf(c) > 31 - g.peg.count) cls += ' blocked';
-    if (myTurn && valueOf(c) <= 31 - g.peg.count) cls += ' playable';
-    return cardHtml(c, cls, 'button', `style="--i:${i}" data-key="${i + 1}"`);
+    let extra = `style="--i:${i}" data-key="${i + 1}"`;
+    if (myTurn && valueOf(c) <= 31 - g.peg.count) {
+      cls += ' playable';
+      const pts = settings.tips ? pegPoints(c) : 0;
+      if (pts) { cls += ' scores'; extra += ` data-pts="+${pts}"`; }
+    }
+    return cardHtml(c, cls, 'button', extra);
   }).join('');
 
   let action = '';
@@ -411,6 +423,10 @@ function step() {
     hint = g.dealer === 0
       ? 'You deal, so the crib is yours. Pick two cards to put in it.'
       : 'The bot deals, so the crib is the bot’s. Pick two cards to give away.';
+    if (settings.tips && firstDeal) {
+      hint += ' The crib is an extra hand the dealer counts at the end. Keep four cards that work together: ' +
+        'pairs, runs like 6-7-8, and cards that add up to 15. Not sure? Press Hint.';
+    }
     render();
   } else if (g.phase === 'peg') {
     showView = null;
@@ -421,6 +437,12 @@ function step() {
       hint = g.peg.count === 0
         ? `Your lead. ${touch ? 'Tap' : 'Click'} a card to play it.`
         : `Your turn. Count is ${g.peg.count}; ${touch ? 'tap' : 'click'} a card that keeps it at 31 or less.`;
+      if (settings.tips) {
+        const scoring = g.hands[0].some((c) => valueOf(c) <= 31 - g.peg.count && pegPoints(c) > 0);
+        if (firstDeal && g.peg.seq.length < 2 && g.hands[0].length === 4) {
+          hint += ' You take turns adding cards to the count. Making it exactly 15 or 31, matching the last card, or finishing a run pegs points.';
+        } else if (scoring) hint += ' A card marked + pegs points right away.';
+      }
       render();
     }
   } else if (g.phase === 'show') {
@@ -507,8 +529,8 @@ async function runShow() {
   if (g.showApplied) return;
   busy = true;
   const pause = () => waitOrNext(settings.counting === 'tap' ? Infinity : 1500);
-  await waitOrNext(settings.counting === 'tap' ? 500 : 900);
-  for (let i = 0; i < info.items.length; i++) {
+  await waitOrNext(settings.counting === 'auto' ? 900 : 500);
+  for (let i = 0; i < info.items.length && settings.counting !== 'instant'; i++) {
     if (token !== gen) return;
     showView.shown = i + 1;
     showView.active = i;
@@ -517,6 +539,7 @@ async function runShow() {
     await pause();
   }
   if (token !== gen) return;
+  showView.shown = info.items.length;
   showView.active = -1;
   showView.done = true;
   applyShow(g);
@@ -534,7 +557,7 @@ function nextPressed() {
     const wasLast = g.showStep === 2;
     nextShow(g, Math.random);
     showView = null;
-    if (wasLast) { dealing = true; sfx.card(); }
+    if (wasLast) { dealing = true; firstDeal = false; sfx.card(); }
     step();
   }
 }
@@ -550,6 +573,7 @@ function startNewGame() {
   g = newGame(Math.random);
   g.level = settings.level;
   dealing = true;
+  firstDeal = true;
   closeOverlay();
   sfx.card();
   step();
@@ -645,7 +669,8 @@ function showMenu() {
       <h2>Paused</h2>
       ${levelPicker()}
       ${seg('Speed', 'speed', [['normal', 'Normal'], ['fast', 'Fast']])}
-      ${seg('Counting hands', 'counting', [['auto', 'Plays by itself'], ['tap', 'One step per tap']])}
+      ${seg('Counting hands', 'counting', [['auto', 'Step by step'], ['tap', 'Tap each step'], ['instant', 'All at once']])}
+      ${seg('Tips', 'tips', [['true', 'On'], ['false', 'Off']])}
       ${seg('Sound', 'sound', [['true', 'On'], ['false', 'Off']])}
       ${statsHtml()}
       <div class="panel-actions">
@@ -688,7 +713,7 @@ function showRules(back) {
       <h3>Skunks</h3>
       <p>Win while the loser is under 91 and it is a <b>skunk</b>; under 61 is a <b>double skunk</b>. The board marks both lines.</p>
       <h3>This app</h3>
-      <p>Scores are counted for you, one step at a time. The Hint button shows what the Hard bot would do with your cards. The bots never see your hand, the crib or the deck.</p>
+      <p>Scores are counted for you, one step at a time. With Tips on, a card that would peg points right now is marked with a + badge. The Hint button shows what the Hard bot would do with your cards. In the pause menu you can turn Tips off, speed the game up, or have hands counted all at once. The bots never see your hand, the crib or the deck.</p>
       <div class="panel-actions"><button class="primary" data-act="${back}">Back</button></div>
     </div>`);
 }
@@ -701,7 +726,7 @@ $('overlay').addEventListener('click', (ev) => {
   if (segBtn) {
     const key = segBtn.parentElement.dataset.set;
     let val = segBtn.dataset.val;
-    if (key === 'sound') val = val === 'true';
+    if (key === 'sound' || key === 'tips') val = val === 'true';
     settings[key] = val;
     saveSettings();
     if (key === 'sound') applySound();
@@ -809,7 +834,7 @@ function applySound() {
   $('btn-mute').setAttribute('aria-pressed', String(!settings.sound));
 }
 $('btn-mute').addEventListener('click', () => { settings.sound = !settings.sound; saveSettings(); applySound(); });
-$('btn-menu').addEventListener('click', showMenu);
+$('btn-menu').addEventListener('click', () => { if ($('overlay').hidden) showMenu(); });
 $('btn-help').addEventListener('click', () => {
   const ov = $('overlay');
   if (!ov.hidden && ov.querySelector('.rules')) return;
