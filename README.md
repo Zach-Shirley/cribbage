@@ -63,7 +63,8 @@ Storage keys all start with `cribbage.`. Asset paths are relative, so the folder
 
 - 39 automated tests. The scoring tests include the 29 hand, the 28 hands, flush and nobs rules in hand and crib, and a count of all 12,994,800 hand-and-starter combinations checked against the published table of how often each score occurs (including that 19, 25, 26 and 27 never happen).
 - Pegging tests cover fifteens, 31, pairs to four of a kind, runs in any order, Go, last card, and playing out alone.
-- See the commit history and release notes for what was played by hand.
+- Played on 2026-12-11 with scripted clicks, sound off: a full game at 375x812 against Medium and a full game at 1280x800 against Hard on a local server, then a full game at 375x812 against Easy on the live site with a reload in the middle. No errors, no sideways scrolling, and each game reached its result screen.
+- The 29 hand was also loaded into the app and counted on screen: ten steps, 29 points.
 
 ## Known limits
 

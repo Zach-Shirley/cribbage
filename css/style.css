@@ -125,7 +125,8 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .side .lbl { font-size: 11.5px; font-weight: 600; text-align: center; white-space: nowrap; }
 .pile { position: relative; width: calc(var(--cw) * 1.2); height: calc(var(--cw) * 1.4 * 0.9); }
 .pile .card { --cw: min(70px, calc((100vw - 28px - 25px) / 6 * 0.86)); position: absolute; left: 0; top: 0; }
-.pile .card.starter { left: 22%; top: 4%; animation: dealIn 0.3s ease-out; }
+.pile .card.starter { left: 22%; top: 4%; }
+.pile .card.starter.fresh { animation: dealIn 0.3s ease-out; }
 .pile .card.c2 { left: 16%; top: 6%; transform: rotate(7deg); }
 .pile.none { border: 2px dashed rgba(255, 255, 255, 0.25); border-radius: 8px; width: calc(var(--cw) * 0.86); }
 .play { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
@@ -283,6 +284,6 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
   .top-buttons { margin-left: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .card.dealt, .pile .card.starter, .seq .card.latest { animation: none; }
+  .card.dealt, .pile .card.starter.fresh, .seq .card.latest { animation: none; }
   .peg { transition: none; }
 }

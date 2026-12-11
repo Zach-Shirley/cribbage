@@ -87,6 +87,7 @@ let showView = null;
 let showResolve = null;
 let hint = '';
 let dealing = false;
+let fresh = ''; // 'starter' or 'play': animate that card on the next draw only
 
 const saveGame = () => { if (g) store(KEYS.game, g); };
 const who = (p) => (p === 0 ? 'You' : 'Bot');
@@ -202,7 +203,7 @@ function render() {
   const starterShown = d.starter >= 0;
   const seq = d.seq.map((c, i) => {
     const owner = g.keep[0].includes(c) ? 'p0' : 'p1';
-    return cardHtml(c, `played ${owner}${i === d.seq.length - 1 ? ' latest' : ''}`);
+    return cardHtml(c, `played ${owner}${fresh === 'play' && i === d.seq.length - 1 ? ' latest' : ''}`);
   }).join('');
   const cribCount = pegView ? 4 : 0;
   const cribLabel = g.dealer === 0 ? 'Your crib' : "Bot's crib";
@@ -232,7 +233,7 @@ function render() {
     </section>
     <section class="mid">
       <div class="side">
-        <div class="pile">${backHtml('deck')}${starterShown ? cardHtml(d.starter, 'starter') : ''}</div>
+        <div class="pile">${backHtml('deck')}${starterShown ? cardHtml(d.starter, fresh === 'starter' ? 'starter fresh' : 'starter') : ''}</div>
         <div class="lbl">${starterShown ? 'Starter' : 'Deck'}</div>
       </div>
       <div class="play">
@@ -252,6 +253,7 @@ function render() {
       <div class="plate p0">You ${dealerTag(0)}</div>
     </section>`;
   dealing = false;
+  fresh = '';
 }
 
 const SHOW_TITLES = (info) =>
@@ -349,6 +351,7 @@ async function runEvents(events, token) {
     if (token !== gen) return false;
     if (e.type === 'starter') {
       disp.starter = e.card;
+      fresh = 'starter';
       render();
       sfx.card();
       setHint(`The starter is the ${spoken(e.card)}. It counts with every hand.`);
@@ -359,6 +362,7 @@ async function runEvents(events, token) {
     } else if (e.type === 'play') {
       disp.seq.push(e.card);
       disp.count = e.count;
+      fresh = 'play';
       render();
       sfx.card();
       if (e.points) {
