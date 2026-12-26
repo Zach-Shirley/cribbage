@@ -89,9 +89,23 @@ let showResolve = null;
 let hint = '';
 let dealing = false;
 let fresh = ''; // 'starter' or 'play': animate that card on the next draw only
+let resultHeard = false; // the win or lose sound plays once a game
 let firstDeal = false; // the opening deal of a new game gets fuller explanations
 
-const saveGame = () => { if (g) store(KEYS.game, g); };
+const saveGame = () => {
+  if (!g) return;
+  if (g.phase === 'over') recordResult();
+  store(KEYS.game, g);
+};
+// Counted the moment the game is decided, so closing the page during the last count can't lose it.
+function recordResult() {
+  if (g.recorded) return;
+  g.recorded = true;
+  const s = stats[LEVELS.includes(g.level) ? g.level : settings.level];
+  const skunked = skunkLevel(g) !== 'none';
+  if (g.winner === 0) { s.won++; if (skunked) s.skunks++; } else { s.lost++; if (skunked) s.skunked++; }
+  store(KEYS.stats, stats);
+}
 const who = (p) => (p === 0 ? 'You' : 'Bot');
 const whose = (p) => (p === 0 ? 'your' : "the bot's");
 
@@ -574,6 +588,7 @@ function startNewGame() {
   g.level = settings.level;
   dealing = true;
   firstDeal = true;
+  resultHeard = false;
   closeOverlay();
   sfx.card();
   step();
@@ -588,12 +603,8 @@ function resumeGame() {
 function gameOver() {
   const won = g.winner === 0;
   const skunk = skunkLevel(g);
-  if (!g.recorded) {
-    g.recorded = true;
-    const s = stats[LEVELS.includes(g.level) ? g.level : settings.level];
-    if (won) { s.won++; if (skunk !== 'none') s.skunks++; } else { s.lost++; if (skunk !== 'none') s.skunked++; }
-    store(KEYS.stats, stats);
-    saveGame();
+  if (!resultHeard) {
+    resultHeard = true;
     (won ? sfx.win : sfx.lose)();
   }
   const skunkLine = skunk === 'none' ? ''
@@ -613,8 +624,10 @@ function gameOver() {
 // --- Overlays ------------------------------------------------------------------
 
 let overlayClosable = false;
-function openOverlay(html, closable = true) {
+let overlayBack = ''; // 'title' when Esc or a click outside should return to the title
+function openOverlay(html, closable = true, back = '') {
   overlayClosable = closable;
+  overlayBack = back;
   paused = true;
   $('overlay').innerHTML = html;
   $('overlay').hidden = false;
@@ -625,6 +638,11 @@ function closeOverlay() {
   $('overlay').hidden = true;
   $('overlay').innerHTML = '';
   paused = false;
+}
+function dismissOverlay() {
+  if (overlayBack === 'title') { showTitle(); return; }
+  closeOverlay();
+  render();
 }
 
 function levelPicker() {
@@ -655,7 +673,7 @@ function showTitle() {
       ${levelPicker()}
       <div class="panel-actions">
         ${inPlay
-    ? `<button class="primary" data-act="resume">Continue game (${g.scores[0]}–${g.scores[1]})</button><button class="ghost" data-act="new">New game</button>`
+    ? `<button class="primary" data-act="resume">Continue game (${g.scores[0]}–${g.scores[1]})</button><button class="ghost" data-act="confirm-new">New game</button>`
     : '<button class="primary" data-act="new">Play</button>'}
         <button class="ghost" data-act="rules">How to play</button>
       </div>
@@ -715,13 +733,13 @@ function showRules(back) {
       <h3>This app</h3>
       <p>Scores are counted for you, one step at a time. With Tips on, a card that would peg points right now is marked with a + badge. The Hint button shows what the Hard bot would do with your cards. In the pause menu you can turn Tips off, speed the game up, or have hands counted all at once. The bots never see your hand, the crib or the deck.</p>
       <div class="panel-actions"><button class="primary" data-act="${back}">Back</button></div>
-    </div>`);
+    </div>`, true, back);
 }
 
 let rulesBack = 'close';
 
 $('overlay').addEventListener('click', (ev) => {
-  if (ev.target === $('overlay') && overlayClosable) { closeOverlay(); return; }
+  if (ev.target === $('overlay') && overlayClosable) { dismissOverlay(); return; }
   const segBtn = ev.target.closest('.seg button');
   if (segBtn) {
     const key = segBtn.parentElement.dataset.set;
@@ -749,8 +767,9 @@ $('overlay').addEventListener('click', (ev) => {
   else if (act === 'over') gameOver();
   else if (act === 'confirm-new') {
     if (g && g.phase !== 'over') {
+      const back = $('overlay').querySelector('.title') ? 'title' : 'menu';
       openOverlay(`<div class="panel"><h2>Start a new game?</h2><p>The game in progress (${g.scores[0]}–${g.scores[1]}) will be dropped.</p>
-        <div class="panel-actions"><button class="primary" data-act="new">New game</button><button class="ghost" data-act="menu">Back</button></div></div>`);
+        <div class="panel-actions"><button class="primary" data-act="new">New game</button><button class="ghost" data-act="${back}">Back</button></div></div>`, true, back);
     } else startNewGame();
   }
 });
@@ -804,7 +823,7 @@ $('table').addEventListener('click', (ev) => {
 
 document.addEventListener('keydown', (ev) => {
   if (ev.key === 'Escape') {
-    if (!$('overlay').hidden) { if (overlayClosable) { closeOverlay(); render(); } } else showMenu();
+    if (!$('overlay').hidden) { if (overlayClosable) dismissOverlay(); } else showMenu();
     return;
   }
   if (!$('overlay').hidden || !g || ev.ctrlKey || ev.metaKey || ev.altKey) return;
@@ -838,7 +857,7 @@ $('btn-menu').addEventListener('click', () => { if ($('overlay').hidden) showMen
 $('btn-help').addEventListener('click', () => {
   const ov = $('overlay');
   if (!ov.hidden && ov.querySelector('.rules')) return;
-  rulesBack = ov.hidden ? 'close' : ov.querySelector('.title') ? 'title' : ov.querySelector('.over') ? 'over' : 'menu';
+  rulesBack = ov.hidden ? 'close' : ov.querySelector('.title') || overlayBack === 'title' ? 'title' : ov.querySelector('.over') ? 'over' : 'menu';
   showRules(rulesBack);
 });
 
